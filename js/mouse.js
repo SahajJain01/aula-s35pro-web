@@ -1,7 +1,7 @@
 // High-level model of the mouse on top of the raw command set.
 import { CHIPS, CHIP_RESET, LED_MODES, DEFAULTS } from './data.js';
 import { MODELS } from './hid.js';
-import { decodeMacro, encodeMacro, hexToGrb, grbToHex, rateFromDevice, rateToDevice, MACRO_MAX_BYTES } from './codec.js';
+import { decodeBattery, decodeMacro, encodeMacro, hexToGrb, grbToHex, rateFromDevice, rateToDevice, MACRO_MAX_BYTES } from './codec.js';
 
 // Write commands; reads use the same number with the high bit set.
 export const CMD = {
@@ -14,7 +14,7 @@ export const CMD = {
   MACRO: 0x08,     // sub = slot, up to 512 bytes, 32-byte chunks
   LED: 0x09,       // record 0 = [mode, u16 aux], record n (n * 25) = [speed, direction, dim, colour mask, 7 x GRB]
   INPUT: 0x0a,     // sub 2 debounce (ms), 6 move-to-wake
-  INFO: 0x81,      // [status, battery %, sensor chip]
+  INFO: 0x81,      // [status, packed battery (bit 7 charging), sensor chip]
   VERSION: 0xf0,   // sub 1 firmware, sub 2 build id
   RX_VERSION: 0xf1,
 };
@@ -61,9 +61,10 @@ export class Mouse {
   async load(progress = () => {}) {
     const t = this.t;
     const info = await t.read(CMD.INFO, 0, 0, 3);
+    const battery = decodeBattery(info[1]);
     const s = {
       info: {
-        status: info[0], battery: info[1], chip: info[2],
+        status: info[0], batteryRaw: info[1], battery: battery.percent, charging: battery.charging, chip: info[2],
         model: MODELS[t.productId] || { series: '?', link: 'USB' },
         firmware: '', build: '', receiver: '',
       },

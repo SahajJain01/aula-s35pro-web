@@ -1,6 +1,14 @@
 // Encoders/decoders for the AULA (YXT firmware) configuration protocol.
 // Everything here was recovered from the vendor driver; see PROTOCOL.md.
 
+// INFO battery byte: bit 7 is charging, low 7 bits are the percentage.
+export function decodeBattery(raw) {
+  if (!Number.isInteger(raw) || raw < 0 || raw > 0xff || (raw & 0x7f) > 100) {
+    return { percent: null, charging: null };
+  }
+  return { percent: raw & 0x7f, charging: !!(raw & 0x80) };
+}
+
 // ---------- HID keyboard usages ----------
 const KEY_NAMES = {
   0x04: 'A', 0x05: 'B', 0x06: 'C', 0x07: 'D', 0x08: 'E', 0x09: 'F', 0x0a: 'G', 0x0b: 'H', 0x0c: 'I',

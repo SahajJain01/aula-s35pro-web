@@ -25,7 +25,7 @@ const scenarios = [
     win.emitStatus(wiredRelease);
     check(!doc.querySelector('[data-slot="0"].pressed'), 'wired release not cleared');
     check(!doc.querySelector('#page').textContent.includes(warning), 'false wired sleep warning after release');
-    check(!doc.querySelector('#live').textContent.includes('Battery'), 'out-of-range wired battery became a percentage');
+    check(doc.querySelector('#live').textContent.includes('Battery 100% · Charging'), 'captured wired battery/charging byte not decoded');
   } },
   // Stage/profile changes below are synthetic variations of the captured report.
   { name: 'wired zero receiver flag still updates DPI', pid: 0x4090, async run(win, doc) {

@@ -56,3 +56,7 @@ To run the browser regression suites, serve the repository root (e.g. `python -m
 `http://localhost:8000/tests/battery.html` and `http://localhost:8000/tests/status.html`. They exercise the actual app
 using simulated device responses (including captured wired status bytes); they do not connect to a mouse.
 Both also work under the project's GitHub Pages path.
+
+Run the pure battery decoder/model tests with `node --test tests/*.test.mjs` (tested with Node.js 26).
+Battery percentages and the charging flag share one INFO byte in wired and wireless mode; see
+[Battery decoding](PROTOCOL.md#battery-decoding-0x44eee0-command-81) for vendor-code and captured-packet evidence.

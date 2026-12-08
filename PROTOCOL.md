@@ -3,7 +3,7 @@
 The official Windows driver for this mouse ships as “狼蛛AULA-S350PRO”; the mouse itself is sold as the S35 PRO.
 
 Recovered from the vendor driver `狼蛛AULA-S350PRO.exe` (PDB name *YXT Mouse Demo*, SHA-256
-`71e51971…63ec`) with REA/Ghidra, then confirmed against a live S35 PRO (2.4 GHz receiver,
+`71e519712e6a5cecb7caa8ac5add3b5173160b9d3612d6605efe8ae8456563ec`) with REA/Ghidra, then confirmed against a live S35 PRO (2.4 GHz receiver,
 mouse firmware 2.3.0007, receiver 2.3.0004, sensor PAW3311).
 
 Addresses below are functions in that executable.
@@ -33,7 +33,7 @@ increasing `ADDR`.
 
 | Write | Read | Sub / addr | Payload |
 |---|---|---|---|
-| — | `81` | — | `[status, battery %, sensor chip index]` |
+| — | `81` | — | `[status, packed battery (bit 7 charging, bits 0–6 percentage), sensor chip index]` |
 | `02` | `82` | sub 1 | 4 × u16 BE per-profile "random" sync tags (driver bookkeeping) |
 | `02` | `82` | sub 2 | active profile `0–2` |
 | `02` | `82` | sub 3 | sleep timeout, u16 LE seconds (UI 1–30 min) |
@@ -53,9 +53,27 @@ increasing `ADDR`.
 | — | `F0` | sub 1 / 2 | firmware version string / build id |
 | — | `F1` | sub 1 | receiver firmware version |
 
-The protocol above was confirmed on a 2.4 GHz receiver; the `81` battery field's meaning and availability over a wired
-connection have not been confirmed on hardware. The app displays a reported value in the range 0–100, and
-omits an absent or out-of-range value; a wired in-range byte is not yet independently verified as a battery reading.
+### Battery decoding (`0x44eee0`, command `81`)
+
+The battery byte is packed, not an unsigned percentage: **bit 7 is the charging flag; bits 0–6 are the percentage**.
+This applies to the vendor's common INFO decoder, not a separate USB-only command. `Mouse.state.info.batteryRaw`
+preserves the original byte; `battery` and `charging` expose the decoded value and flag. The app rejects absent,
+non-byte or decoded values above 100 rather than clamping them into a plausible percentage.
+
+Evidence from the exact executable named above, re-extracted from the official
+[S35PRO V1.0.2 package](https://cdn2.aulacn.com/apps/mouse/%E7%8B%BC%E8%9B%9BAULA-S35PRO_V1.0.2.exe)
+(installer SHA-256 `af590fbb2e34339e3ef9ef072baf232df43c6a8dfaf9af1063b33121c19801aa`):
+
+- `0x44efc8` loads the battery byte; `0x44efe4` compares it with `0x80` and shows `in_charge` with `true`/`false`.
+- `0x44f01a` masks the same byte with `0x7f`, then the driver sends that result to `battery_progress` and `battery_Text`.
+- The vendor clamps masked values above 100; this app deliberately omits them instead, so malformed data is not
+  presented as a full battery. For example `FF` is invalid after masking, while `E4` is valid.
+- REA/Ghidra pseudocode evidence: `ev_26711a1e5467276d1e9946b3dc99e7cd316ccc8db82511aca53e00fd5458a977`.
+  Assembly corroboration: `ev_788293b4a7c512eb85af82380f61eda2e0196d64a8b42589287b5f27cfcbf119`.
+
+The earlier hardware-captured USB response `81 → 00 E4 08` therefore decodes as **100% with the charging flag set**,
+not an unavailable battery. This establishes the format against vendor code and one captured USB sample; a fresh
+USB read and a physical charge/discharge transition have not yet been exercised for this decoder.
 
 Profile-specific data (rate, DPI, buttons, wheel, lighting, macros) always refers to the **active** profile;
 switch with `02/sub 2` first. Hardware button slots on the S35 PRO: 0 left, 1 wheel click, 2 right, 3 back,
@@ -128,6 +146,6 @@ button release: 00 00 00 00 00 00 08 01 89 00 00 00 00 00 00 00
 
 In that same session, serialized read-only queries through the app's existing transport returned `81 → 00 E4 08`
 and `83 → 08` (125 Hz), without opening/closing the device or changing settings. This confirms that byte 0 can be
-zero while the wired control endpoint answers. The battery byte `E4` (228) is outside the percentage range and is
-not displayed; its wired meaning remains unverified. Only the press/release bytes above are captured hardware
-fixtures; stage/profile changes in `tests/status.html` are synthetic variations.
+zero while the wired control endpoint answers. The battery byte `E4` (228) is packed: it means 100% with the
+charging flag set, as confirmed by the vendor decoder above. The press/release bytes and INFO response above
+are captured hardware fixtures; stage/profile changes in `tests/status.html` are synthetic variations.

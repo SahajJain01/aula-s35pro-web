@@ -4,9 +4,15 @@
 <h1>Battery display regression tests</h1>
 <pre id="results">Running…</pre>
 <script type="module">
-// Synthetic INFO bytes exercise the real app without touching WebHID hardware.
+// INFO fixtures exercise the real app without hardware access. 0xE4 was captured over USB;
+// the remaining cases include synthetic boundary and wireless variations.
 const results = document.querySelector('#results');
 const scenarios = [
+  { name: 'wired, captured charging byte', pid: 0x4090, value: 0xe4, expected: '100% · Charging' },
+  { name: 'wired, partial charging', pid: 0x4090, value: 0xbf, expected: '63% · Charging' },
+  { name: 'wired, zero while charging', pid: 0x4090, value: 0x80, expected: '0% · Charging' },
+  { name: 'wired, invalid charging percentage', pid: 0x4090, value: 0xe5, expected: null },
+  { name: 'wireless, charging flag', pid: 0x4091, value: 0xe4, expected: '100% · Charging' },
   { name: 'wired, unavailable', pid: 0x4090, value: 255, expected: null },
   { name: 'wired, reported', pid: 0x4090, value: 63, expected: '63%' },
   { name: 'wired, missing byte', pid: 0x4090, value: undefined, expected: null },
@@ -25,7 +31,7 @@ const bootstrap = `<script type="module">
   const read = MockTransport.prototype.read;
   MockTransport.prototype.open = async function () { this.productId = parent.testScenario.pid; };
   MockTransport.prototype.read = async function (cmd, ...args) {
-    if (cmd === 0x81) return parent.testScenario.value === undefined ? Uint8Array.of(1) : Uint8Array.of(1, parent.testScenario.value, 8);
+    if (cmd === 0x81) return parent.testScenario.value === undefined ? Uint8Array.of(1) : Uint8Array.of(parent.testScenario.pid & 1, parent.testScenario.value, 8);
     return read.call(this, cmd, ...args);
   };
   await import(${JSON.stringify(new URL('js/app.js', appRoot).href)});
