@@ -192,11 +192,12 @@ function updateLive() {
   const el = $('#live');
   if (!el) return;
   const s = S(), d = s.p.dpi;
-  el.replaceChildren(
+  const batteryAvailable = Number.isInteger(s.info.battery) && s.info.battery >= 0 && s.info.battery <= 100;
+  el.replaceChildren(...[
     h('div', null, 'DPI ', h('b', null, d.values[d.current]), ` · stage ${d.current + 1}`),
     h('div', null, 'Polling ', h('b', null, (s.p.rate || '?') + ' Hz')),
-    s.info.model.link !== 'Wired' && s.info.battery <= 100 ? h('div', null, 'Battery ', h('b', null, s.info.battery + '%')) : null,
-  );
+    batteryAvailable ? h('div', null, 'Battery ', h('b', null, s.info.battery + '%')) : null,
+  ].filter(Boolean));
 }
 
 function renderPage() {
@@ -724,7 +725,7 @@ function pageDevice() {
   const items = [
     ['Model', 'AULA S35 PRO'], ['Connection', i.model.link], ['Firmware', i.firmware || '—'],
     i.receiver ? ['Receiver firmware', i.receiver] : null, ['Build', i.build || '—'], ['Sensor', chip.sensor],
-    i.model.link !== 'Wired' && i.battery <= 100 ? ['Battery', i.battery + '%'] : null,
+    Number.isInteger(i.battery) && i.battery >= 0 && i.battery <= 100 ? ['Battery', i.battery + '%'] : null,
     s.global.chargeCount ? ['Charge cycles', s.global.chargeCount] : null,
   ].filter(Boolean);
   const theme = store.get('aula.theme', 'system');

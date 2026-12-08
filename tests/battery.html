@@ -1,0 +1,68 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Battery display regression tests</title>
+<h1>Battery display regression tests</h1>
+<pre id="results">Running…</pre>
+<script type="module">
+// Synthetic INFO bytes exercise the real app without touching WebHID hardware.
+const results = document.querySelector('#results');
+const scenarios = [
+  { name: 'wired, unavailable', pid: 0x4090, value: 255, expected: null },
+  { name: 'wired, reported', pid: 0x4090, value: 63, expected: '63%' },
+  { name: 'wired, missing byte', pid: 0x4090, value: undefined, expected: null },
+  { name: 'wired, out of range', pid: 0x4090, value: 101, expected: null },
+  { name: 'wireless, reported', pid: 0x4091, value: 78, expected: '78%' },
+  { name: 'wireless, zero', pid: 0x4091, value: 0, expected: '0%' },
+  { name: 'wireless, unavailable', pid: 0x4091, value: 255, expected: null },
+];
+const failures = [];
+const log = [];
+const appRoot = new URL('../', location.href);
+const original = await (await fetch(new URL('index.html', appRoot))).text();
+const bootstrap = `<script type="module">
+  Object.defineProperty(navigator, 'hid', { value: { addEventListener() {}, async getDevices() { return []; } } });
+  const { MockTransport } = await import(${JSON.stringify(new URL('js/hid.js', appRoot).href)});
+  const read = MockTransport.prototype.read;
+  MockTransport.prototype.open = async function () { this.productId = parent.testScenario.pid; };
+  MockTransport.prototype.read = async function (cmd, ...args) {
+    if (cmd === 0x81) return parent.testScenario.value === undefined ? Uint8Array.of(1) : Uint8Array.of(1, parent.testScenario.value, 8);
+    return read.call(this, cmd, ...args);
+  };
+  await import(${JSON.stringify(new URL('js/app.js', appRoot).href)});
+<\/script>`;
+const source = original.replace('<head>', `<head><base href="${appRoot.href}">`).replace('<script type="module" src="js/app.js"><\/script>', bootstrap);
+function check(condition, message) { if (!condition) throw new Error(message); }
+async function until(fn, message) {
+  for (let i = 0; i < 200; i++) {
+    if (fn()) return;
+    await new Promise((resolve) => setTimeout(resolve, 20));
+  }
+  throw new Error(message);
+}
+for (const scenario of scenarios) {
+  const frame = document.createElement('iframe');
+  frame.hidden = true;
+  window.testScenario = scenario;
+  try {
+    frame.srcdoc = source;
+    document.body.append(frame);
+    await until(() => [...frame.contentDocument.querySelectorAll('button')].some((b) => b.textContent === 'Try the demo'), 'demo did not start');
+    [...frame.contentDocument.querySelectorAll('button')].find((b) => b.textContent === 'Try the demo').click();
+    await until(() => frame.contentDocument.querySelector('#live'), 'mouse did not load');
+    const doc = frame.contentDocument;
+    const sidebar = doc.querySelector('#live').textContent;
+    check(!sidebar.includes('null'), `sidebar contains null: ${sidebar}`);
+    check(scenario.expected ? sidebar.includes(`Battery ${scenario.expected}`) : !sidebar.includes('Battery'), `wrong sidebar: ${sidebar}`);
+    doc.querySelector('[data-page="device"]').click();
+    const battery = [...doc.querySelectorAll('.info')].find((item) => item.querySelector('span')?.textContent === 'Battery');
+    check(scenario.expected ? battery?.querySelector('b').textContent === scenario.expected : !battery, `wrong Device battery: ${battery?.textContent}`);
+    log.push(`PASS ${scenario.name}`);
+  } catch (error) {
+    failures.push(`${scenario.name}: ${error.message}`);
+    log.push(`FAIL ${scenario.name}: ${error.message}`);
+  } finally { frame.remove(); }
+}
+results.textContent = log.join('\n');
+window.testResult = { passed: scenarios.length - failures.length, failed: failures.length, failures };
+document.title = failures.length ? 'FAIL battery tests' : 'PASS battery tests';
+</script>

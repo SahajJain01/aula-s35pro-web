@@ -53,6 +53,10 @@ increasing `ADDR`.
 | — | `F0` | sub 1 / 2 | firmware version string / build id |
 | — | `F1` | sub 1 | receiver firmware version |
 
+The protocol above was confirmed on a 2.4 GHz receiver; the `81` battery field's meaning and availability over a wired
+connection have not been confirmed on hardware. The app displays a reported value in the range 0–100, and
+omits an absent or out-of-range value; a wired in-range byte is not yet independently verified as a battery reading.
+
 Profile-specific data (rate, DPI, buttons, wheel, lighting, macros) always refers to the **active** profile;
 switch with `02/sub 2` first. Hardware button slots on the S35 PRO: 0 left, 1 wheel click, 2 right, 3 back,
 4 forward, 5 DPI (slot 6 = hidden LED button).

@@ -51,3 +51,7 @@ click Connect again. On Linux, give your user access to `hidraw` devices with a 
 Plain HTML/CSS/JS, no build step. Serve the folder with any static server (`python -m http.server`) and open it on
 `localhost`. The reverse-engineered HID protocol is documented in [PROTOCOL.md](PROTOCOL.md);
 `js/data.js` is generated from the official driver's `DeviceFeature.ini` (sensor DPI tables, lighting options).
+
+To run the browser regression suite, serve the repository root (e.g. `python -m http.server`) and open
+`http://localhost:8000/tests/battery.html`. It exercises the actual app using synthetic device responses; it does not
+connect to a mouse. It also works under the project's GitHub Pages path.
