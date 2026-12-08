@@ -52,6 +52,7 @@ Plain HTML/CSS/JS, no build step. Serve the folder with any static server (`pyth
 `localhost`. The reverse-engineered HID protocol is documented in [PROTOCOL.md](PROTOCOL.md);
 `js/data.js` is generated from the official driver's `DeviceFeature.ini` (sensor DPI tables, lighting options).
 
-To run the browser regression suite, serve the repository root (e.g. `python -m http.server`) and open
-`http://localhost:8000/tests/battery.html`. It exercises the actual app using synthetic device responses; it does not
-connect to a mouse. It also works under the project's GitHub Pages path.
+To run the browser regression suites, serve the repository root (e.g. `python -m http.server`) and open
+`http://localhost:8000/tests/battery.html` and `http://localhost:8000/tests/status.html`. They exercise the actual app
+using simulated device responses (including captured wired status bytes); they do not connect to a mouse.
+Both also work under the project's GitHub Pages path.

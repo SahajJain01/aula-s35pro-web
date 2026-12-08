@@ -113,4 +113,21 @@ Which controls apply to which effect comes from `[LEDEN]` in `DeviceFeature.ini`
 ### Status report (input report 5)
 
 `[online, buttons lo, buttons hi, –, –, profile, rate, DPI stage (1-based), lighting mode, …]`.
-`online = 0` means the receiver can't reach the mouse.
+`online = 0` means the **receiver** can't reach the mouse in 2.4 GHz mode. It is not a USB connection flag.
+The app therefore uses this flag only for wireless reachability and accepts wired profile/DPI status updates even
+when the byte is zero. Actual USB unplugging is handled by WebHID's `disconnect` event.
+
+#### Observed wired status (PID `4090`, firmware `2.3.0007`)
+
+The existing, open USB session emitted these input-report-5 payloads (WebHID supplies the report ID separately):
+
+```
+button press  : 00 01 00 00 00 00 08 01 89 00 00 00 00 00 00 00
+button release: 00 00 00 00 00 00 08 01 89 00 00 00 00 00 00 00
+```
+
+In that same session, serialized read-only queries through the app's existing transport returned `81 → 00 E4 08`
+and `83 → 08` (125 Hz), without opening/closing the device or changing settings. This confirms that byte 0 can be
+zero while the wired control endpoint answers. The battery byte `E4` (228) is outside the percentage range and is
+not displayed; its wired meaning remains unverified. Only the press/release bytes above are captured hardware
+fixtures; stage/profile changes in `tests/status.html` are synthetic variations.

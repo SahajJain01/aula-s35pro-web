@@ -141,16 +141,18 @@ if (HidTransport.supported()) {
 function onInputReport(id, d) {
   if (id !== 5 || !app.mouse) return;
   const s = S();
+  // Byte 0 is receiver reachability; wired USB reports use 0 even while responding.
+  const online = s.info.model.link === 'Wired' ? 1 : d[0];
   const pressed = d[1] | (d[2] << 8);
   if (pressed !== app.live.pressed) { app.live.pressed = pressed; highlightPressed(); }
-  if (d[0] !== app.live.online) { app.live.online = d[0]; renderPage(); }
-  if (d[0] && d[5] <= 2 && d[5] !== s.profile) {
+  if (online !== app.live.online) { app.live.online = online; renderPage(); }
+  if (online && d[5] <= 2 && d[5] !== s.profile) {
     s.profile = d[5];
     save(async () => { await app.mouse.loadProfile(); renderShell(); });
     return;
   }
   const stage = d[7] - 1;
-  if (d[0] && stage >= 0 && stage < 8 && s.p && stage !== s.p.dpi.current) {
+  if (online && stage >= 0 && stage < 8 && s.p && stage !== s.p.dpi.current) {
     s.p.dpi.current = stage;
     updateLive();
     if (app.page === 'dpi') renderPage();
